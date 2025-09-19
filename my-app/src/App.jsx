@@ -1,380 +1,328 @@
 import React, { useState, useEffect } from 'react';
 
-// Endereço base da sua API Java Spring Boot
+// A URL da API é lida da variável de ambiente VITE_API_URL durante o processo de build.
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
-// --- Ícones SVG para usar na UI ---
-const PlusIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
-  </svg>
-);
+// --- COMPONENTES DE UI ---
+const Button = ({ children, onClick, type = 'button', variant = 'primary', className = '', isLoading = false }) => {
+    const baseClasses = "w-full text-white font-bold py-3 px-4 rounded-lg focus:outline-none focus:shadow-outline transition-all duration-300 flex items-center justify-center";
+    const variantClasses = {
+        primary: "bg-cyan-500 hover:bg-cyan-600 disabled:bg-cyan-800",
+        secondary: "bg-gray-600 hover:bg-gray-700 disabled:bg-gray-800",
+    };
+    return (
+        <button type={type} onClick={onClick} className={`${baseClasses} ${variantClasses[variant]} ${className}`} disabled={isLoading}>
+            {isLoading ? <Spinner /> : children}
+        </button>
+    );
+};
 
-const UsersIcon = () => (
-  <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5 mr-2 text-gray-400" viewBox="0 0 20 20" fill="currentColor">
-    <path d="M9 6a3 3 0 11-6 0 3 3 0 016 0zM17 6a3 3 0 11-6 0 3 3 0 016 0zM12.93 17c.046-.327.07-.66.07-1a6.97 6.97 0 00-1.5-4.33A5 5 0 0119 16v1h-6.07zM6 11a5 5 0 015 5v1H1v-1a5 5 0 015-5z" />
-  </svg>
-);
-
-// --- Componente principal que gerencia o estado da aplicação ---
-export default function App() {
-  // 'view' agora é um objeto para mais flexibilidade (ex: { name: 'group', id: 1 })
-  const [view, setView] = useState({ name: 'login' });
-  const [token, setToken] = useState(null);
-
-  // Efeito que executa uma vez para verificar se já existe um token
-  useEffect(() => {
-    const storedToken = localStorage.getItem('authToken');
-    if (storedToken) {
-      setToken(storedToken);
-      setView({ name: 'dashboard' });
-    }
-  }, []);
-
-  const handleAuthSuccess = (newToken) => {
-    localStorage.setItem('authToken', newToken);
-    setToken(newToken);
-    setView({ name: 'dashboard' });
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem('authToken');
-    setToken(null);
-    setView({ name: 'login' });
-  };
-
-  // Renderiza a tela correta com base no estado 'view'
-  const renderView = () => {
-    switch (view.name) {
-      case 'login':
-        return <LoginPage onAuthSuccess={handleAuthSuccess} goToRegister={() => setView({ name: 'register' })} />;
-      case 'register':
-        return <RegisterPage onAuthSuccess={handleAuthSuccess} goToLogin={() => setView({ name: 'login' })} />;
-      case 'dashboard':
-        return <DashboardPage onLogout={handleLogout} setView={setView} token={token} />;
-      case 'createGroup':
-        return <CreateGroupPage setView={setView} token={token} />;
-      // Adicionar case 'groupDetail' no futuro
-      // case 'groupDetail':
-      //   return <GroupDetailPage setView={setView} groupId={view.id} token={token} />;
-      default:
-        return <LoginPage onAuthSuccess={handleAuthSuccess} goToRegister={() => setView({ name: 'register' })} />;
-    }
-  };
-
-  return (
-    <div className="bg-gray-900 text-white min-h-screen flex flex-col items-center font-sans p-4">
-      {renderView()}
+const Input = ({ id, type, value, onChange, placeholder, label }) => (
+    <div className="mb-4">
+        <label htmlFor={id} className="block text-gray-300 text-sm font-bold mb-2">{label}</label>
+        <input
+            type={type}
+            id={id}
+            value={value}
+            onChange={onChange}
+            placeholder={placeholder}
+            className="shadow appearance-none border border-gray-700 rounded-lg w-full py-3 px-4 bg-gray-700 text-gray-200 leading-tight focus:outline-none focus:shadow-outline focus:border-cyan-500"
+        />
     </div>
-  );
-}
+);
 
-// --- Telas da Aplicação ---
+const Textarea = ({ id, value, onChange, placeholder, label }) => (
+    <div className="mb-4">
+        <label htmlFor={id} className="block text-gray-300 text-sm font-bold mb-2">{label}</label>
+        <textarea
+            id={id}
+            value={value}
+            onChange={onChange}
+            placeholder={placeholder}
+            rows="3"
+            className="shadow appearance-none border border-gray-700 rounded-lg w-full py-3 px-4 bg-gray-700 text-gray-200 leading-tight focus:outline-none focus:shadow-outline focus:border-cyan-500"
+        ></textarea>
+    </div>
+);
 
-function LoginPage({ onAuthSuccess, goToRegister }) {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
+const Spinner = () => (
+    <div className="animate-spin rounded-full h-5 w-5 border-t-2 border-b-2 border-white"></div>
+);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError('');
-    setIsLoading(true);
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || 'Falha ao fazer login.');
-      }
-
-      const data = await response.json();
-      onAuthSuccess(data.accessToken);
-
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  return (
-    <AuthLayout
-      title="Bem-vindo de Volta!"
-      subtitle="Faça login para continuar."
-      footerText="Não tem uma conta?"
-      linkText="Cadastre-se"
-      onLinkClick={goToRegister}
+const GroupCard = ({ group, onClick }) => (
+    <div
+        className="bg-gray-800 p-6 rounded-lg shadow-lg cursor-pointer hover:bg-gray-700 transition-all duration-300 flex justify-between items-center"
+        onClick={() => onClick(group.id)}
     >
-      <form onSubmit={handleSubmit}>
-        <Input id="email" type="email" label="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <Input id="password" type="password" label="Senha" value={password} onChange={(e) => setPassword(e.target.value)} required />
-        {error && <p className="text-red-400 text-sm text-center my-4">{error}</p>}
-        <Button type="submit" isLoading={isLoading}>{isLoading ? 'Entrando...' : 'Entrar'}</Button>
-      </form>
-    </AuthLayout>
-  );
-}
+        <div>
+            <h3 className="text-xl font-bold text-white">{group.name}</h3>
+            <p className="text-gray-400 mt-1">{group.description}</p>
+        </div>
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-500"><path d="m9 18 6-6-6-6" /></svg>
+    </div>
+);
 
-function RegisterPage({ onAuthSuccess, goToLogin }) {
-  const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState(null);
-  const [isLoading, setIsLoading] = useState(false);
+// --- LAYOUTS ---
+const AuthLayout = ({ title, subtitle, children }) => (
+    <div className="flex flex-col items-center justify-center min-h-screen p-4 bg-gray-900 text-white">
+        <div className="w-full max-w-md">
+            <div className="text-center mb-8">
+                <h1 className="text-4xl font-bold">{title}</h1>
+                <p className="text-gray-400 mt-2">{subtitle}</p>
+            </div>
+            <div className="bg-gray-800 shadow-2xl rounded-2xl px-8 pt-6 pb-8 mb-4">
+                {children}
+            </div>
+        </div>
+    </div>
+);
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setError(null);
-    setIsLoading(true);
+const MainLayout = ({ children, onLogout }) => (
+    <div className="min-h-screen bg-gray-900">
+        <header className="bg-gray-800 shadow-md">
+            <nav className="container mx-auto px-6 py-4 flex justify-between items-center">
+                <h1 className="text-2xl font-bold text-white">Meu <span className="text-cyan-400">Dashboard</span></h1>
+                <Button onClick={onLogout} variant="secondary" className="w-auto px-6">Logout</Button>
+            </nav>
+        </header>
+        <main className="container mx-auto px-6 py-8">
+            {children}
+        </main>
+    </div>
+);
 
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, password }),
-      });
 
-      const data = await response.json();
+// --- PÁGINAS ---
 
-      if (!response.ok) {
-         if (data.errors) {
-            const errorMessages = Object.values(data.errors).join('\n');
-            throw new Error(errorMessages);
-         }
-         throw new Error(data.error || 'Ocorreu um erro no cadastro.');
-      }
-      onAuthSuccess(data.accessToken);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+const LoginPage = ({ setView, setToken }) => {
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [error, setError] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
 
-  return (
-    <AuthLayout
-      title="Crie sua Conta"
-      subtitle="Comece sua jornada gamificada."
-      footerText="Já tem uma conta?"
-      linkText="Faça Login"
-      onLinkClick={goToLogin}
-    >
-      <form onSubmit={handleSubmit}>
-        <Input id="name" type="text" label="Nome Completo" value={name} onChange={(e) => setName(e.target.value)} required />
-        <Input id="email" type="email" label="Email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-        <Input id="password" type="password" label="Senha" value={password} onChange={(e) => setPassword(e.target.value)} required minLength="8" />
-        {error && <p className="text-red-400 text-sm text-center my-4 whitespace-pre-line">{error}</p>}
-        <Button type="submit" isLoading={isLoading}>{isLoading ? 'Criando conta...' : 'Cadastrar'}</Button>
-      </form>
-    </AuthLayout>
-  );
-}
+    const handleLogin = async (e) => {
+        e.preventDefault();
+        setError('');
+        setIsLoading(true);
 
-function DashboardPage({ onLogout, setView, token }) {
-  const [groups, setGroups] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState('');
+        try {
+            const response = await fetch(`${API_URL}/api/auth/login`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ email, password }),
+            });
 
-  // Simulação de chamada de API para buscar os grupos
-  useEffect(() => {
-    const fetchGroups = async () => {
-      try {
-        // --- SUBSTITUIR PELA CHAMADA REAL ---
-        // Ex: const data = await api.get('/api/groups', token);
-        // setGroups(data);
+            const data = await response.json();
 
-        // Dados de exemplo por enquanto
-        const mockGroups = [
-          { id: 1, name: 'Projeto Vida Saudável', description: 'Foco em dieta e exercício.', memberCount: 5 },
-          { id: 2, name: 'Foco nos Estudos 2024', description: 'Grupo para manter a rotina de estudos.', memberCount: 8 },
-          { id: 3, name: 'Leitura Coletiva', description: 'Ler 12 livros este ano.', memberCount: 12 },
-        ];
-        
-        setTimeout(() => { // Simula o delay da rede
-            setGroups(mockGroups);
+            if (!response.ok) {
+                throw new Error(data.error || 'Credenciais inválidas');
+            }
+
+            setToken(data.accessToken);
+            setView({ name: 'dashboard' });
+        } catch (err) {
+            setError(err.message || 'Falha ao fazer login. Tente novamente.');
+        } finally {
             setIsLoading(false);
-        }, 1000);
-
-      } catch (err) {
-        setError('Não foi possível carregar os grupos.');
-        setIsLoading(false);
-      }
+        }
     };
 
-    fetchGroups();
-  }, [token]);
-
-  return (
-    <MainLayout title="Seus Grupos" onLogout={onLogout}>
-      <div className="flex justify-end mb-6">
-        <Button onClick={() => setView({ name: 'createGroup' })} className="flex items-center space-x-2">
-          <PlusIcon />
-          <span>Criar Novo Grupo</span>
-        </Button>
-      </div>
-
-      {isLoading && <p className="text-center text-gray-400">Carregando grupos...</p>}
-      {error && <p className="text-center text-red-400">{error}</p>}
-      
-      {!isLoading && !error && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {groups.length > 0 ? (
-            groups.map(group => <GroupCard key={group.id} group={group} setView={setView} />)
-          ) : (
-            <p className="col-span-full text-center text-gray-400">Você ainda não faz parte de nenhum grupo.</p>
-          )}
-        </div>
-      )}
-    </MainLayout>
-  );
-}
-
-function CreateGroupPage({ setView, token }) {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState('');
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setError('');
-
-    try {
-        // --- CHAMADA REAL À API ---
-        // const response = await api.post('/api/groups', { name, description }, token);
-        console.log('Criando grupo:', { name, description });
-        alert('Grupo criado com sucesso (simulação)!'); // Substituir por um toast/modal
-        setView({ name: 'dashboard' }); // Volta para o dashboard
-    } catch (err) {
-        setError('Falha ao criar o grupo. Tente novamente.');
-    } finally {
-        setIsLoading(false);
-    }
-  };
-
-  return (
-    <MainLayout title="Criar Novo Grupo">
-        <div className="max-w-xl mx-auto bg-gray-800 p-8 rounded-lg">
-            <form onSubmit={handleSubmit}>
-                <Input id="groupName" label="Nome do Grupo" value={name} onChange={e => setName(e.target.value)} required />
-                <Textarea id="groupDescription" label="Descrição" value={description} onChange={e => setDescription(e.target.value)} required />
-                
-                {error && <p className="text-red-400 text-center my-4">{error}</p>}
-
-                <div className="flex items-center justify-end space-x-4 mt-6">
-                    <button type="button" onClick={() => setView({ name: 'dashboard' })} className="text-gray-400 hover:text-white">Cancelar</button>
-                    <Button type="submit" isLoading={isLoading}>{isLoading ? "Salvando..." : "Salvar Grupo"}</Button>
+    return (
+        <AuthLayout title="Bem-vindo de Volta!" subtitle="Faça login para continuar.">
+            <form onSubmit={handleLogin}>
+                <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="seu@email.com" label="Email" />
+                <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="********" label="Senha" />
+                {error && <p className="text-red-500 text-xs italic mb-4">{error}</p>}
+                <div className="mt-6">
+                    <Button type="submit" isLoading={isLoading}>Entrar</Button>
                 </div>
             </form>
-        </div>
-    </MainLayout>
-  );
-}
-
-// --- Componentes de UI Reutilizáveis ---
-
-// Layout para as telas de autenticação
-function AuthLayout({ title, subtitle, children, footerText, linkText, onLinkClick }) {
-  return (
-    <div className="w-full max-w-md bg-gray-800 p-8 rounded-lg shadow-lg">
-      <h2 className="text-3xl font-bold text-center mb-2 text-cyan-400">{title}</h2>
-      <p className="text-center text-gray-400 mb-6">{subtitle}</p>
-      {children}
-      <p className="text-center text-sm text-gray-400 mt-6">
-        {footerText}{' '}
-        <button onClick={onLinkClick} className="font-semibold text-cyan-400 hover:text-cyan-300">
-          {linkText}
-        </button>
-      </p>
-    </div>
-  );
-}
-
-// Layout principal para telas internas (após login)
-function MainLayout({ title, children, onLogout }) {
-    return (
-        <div className="w-full max-w-6xl mx-auto">
-            <header className="flex justify-between items-center mb-8">
-                <h1 className="text-4xl font-bold text-cyan-400">{title}</h1>
-                {onLogout && (
-                     <button onClick={onLogout} className="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg transition-colors duration-300">
-                        Sair
-                     </button>
-                )}
-            </header>
-            <main>{children}</main>
-        </div>
+            <p className="text-center text-gray-400 text-sm mt-6">
+                Não tem uma conta?{' '}
+                <button onClick={() => setView({ name: 'register' })} className="font-bold text-cyan-400 hover:text-cyan-300">
+                    Cadastre-se
+                </button>
+            </p>
+        </AuthLayout>
     );
-}
+};
 
-function GroupCard({ group, setView }) {
+const RegisterPage = ({ setView, setToken }) => {
+    const [name, setName] = useState('');
+    const [email, setEmail] = useState('');
+    const [password, setPassword] = useState('');
+    const [error, setError] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
+
+    const handleRegister = async (e) => {
+        e.preventDefault();
+        setError('');
+        setIsLoading(true);
+
+        try {
+            const response = await fetch(`${API_URL}/api/auth/register`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name, email, password }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                const errorMessage = data.errors ? Object.values(data.errors).join(', ') : (data.error || 'Erro desconhecido');
+                throw new Error(errorMessage);
+            }
+
+            setToken(data.accessToken);
+            setView({ name: 'dashboard' });
+
+        } catch (err) {
+            setError(err.message || 'Falha ao criar conta. Tente novamente.');
+        } finally {
+            setIsLoading(false);
+        }
+    };
+
     return (
-        <div 
-            className="bg-gray-800 p-6 rounded-lg shadow-lg cursor-pointer hover:bg-gray-700/50 transition-colors duration-300 flex flex-col justify-between"
-            // onClick={() => setView({ name: 'groupDetail', id: group.id })}
-        >
-            <div>
-                <h3 className="text-xl font-bold text-cyan-400 mb-2">{group.name}</h3>
-                <p className="text-gray-400 text-sm mb-4 h-10">{group.description}</p>
+        <AuthLayout title="Crie sua Conta" subtitle="Comece sua jornada gamificada.">
+            <form onSubmit={handleRegister}>
+                <Input id="name" type="text" value={name} onChange={(e) => setName(e.target.value)} placeholder="Seu nome completo" label="Nome Completo" />
+                <Input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="seu@email.com" label="Email" />
+                <Input id="password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="********" label="Senha" />
+                {error && <p className="text-red-500 text-xs italic mb-4">{error}</p>}
+                <div className="mt-6">
+                    <Button type="submit" isLoading={isLoading}>Cadastrar</Button>
+                </div>
+            </form>
+            <p className="text-center text-gray-400 text-sm mt-6">
+                Já tem uma conta?{' '}
+                <button onClick={() => setView({ name: 'login' })} className="font-bold text-cyan-400 hover:text-cyan-300">
+                    Faça Login
+                </button>
+            </p>
+        </AuthLayout>
+    );
+};
+
+const DashboardPage = ({ setView, onLogout }) => {
+    const [groups, setGroups] = useState([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState('');
+
+    useEffect(() => {
+        // Simulação de fetch de dados. Trocar pela chamada real à API.
+        const fetchGroups = () => {
+            setIsLoading(true);
+            setError('');
+            // TODO: Implementar GET /api/groups
+            setTimeout(() => {
+                setGroups([
+                    { id: 1, name: "Projeto Verão 2025", description: "Foco total na academia e dieta!" },
+                    { id: 2, name: "Hidratação é Vida", description: "Missão: Beber 2L de água por dia." },
+                    { id: 3, name: "Clube da Leitura", description: "Ler 1 capítulo por dia." },
+                ]);
+                setIsLoading(false);
+            }, 1500);
+        };
+        fetchGroups();
+    }, []);
+
+    return (
+        <MainLayout onLogout={onLogout}>
+            <div className="flex justify-between items-center mb-8">
+                <h2 className="text-3xl font-bold text-white">Meus Grupos</h2>
+                <Button onClick={() => setView({ name: 'create-group' })} className="w-auto px-6">
+                    Criar Novo Grupo
+                </Button>
             </div>
-            <div className="flex items-center text-sm text-gray-300 mt-4 border-t border-gray-700 pt-4">
-                <UsersIcon />
-                <span>{group.memberCount} {group.memberCount === 1 ? 'membro' : 'membros'}</span>
-            </div>
-        </div>
+            {isLoading && <Spinner />}
+            {error && <p className="text-red-500">{error}</p>}
+            {!isLoading && !error && (
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                    {groups.map(group => (
+                        <GroupCard key={group.id} group={group} onClick={(id) => alert(`Navegar para o grupo ${id}`)} />
+                    ))}
+                </div>
+            )}
+        </MainLayout>
     );
-}
+};
 
-function Input({ id, label, ...props }) {
-  return (
-    <div className="mb-4">
-      <label htmlFor={id} className="block text-sm font-bold mb-2 text-gray-400">{label}</label>
-      <input
-        id={id}
-        className="w-full px-3 py-2 text-gray-200 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-shadow"
-        {...props}
-      />
-    </div>
-  );
-}
+const CreateGroupPage = ({ setView }) => {
+    const [name, setName] = useState('');
+    const [description, setDescription] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
 
-function Textarea({ id, label, ...props }) {
+    const handleCreateGroup = (e) => {
+        e.preventDefault();
+        setIsLoading(true);
+        // TODO: Implementar POST /api/groups
+        alert(`Criando grupo: ${name}`);
+        setTimeout(() => {
+            setIsLoading(false);
+            setView({ name: 'dashboard' });
+        }, 1000);
+    };
+
     return (
-      <div className="mb-4">
-        <label htmlFor={id} className="block text-sm font-bold mb-2 text-gray-400">{label}</label>
-        <textarea
-          id={id}
-          rows={4}
-          className="w-full px-3 py-2 text-gray-200 bg-gray-700 border border-gray-600 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-shadow"
-          {...props}
-        />
-      </div>
+        <MainLayout onLogout={() => { /* Não relevante aqui */ }}>
+            <div className="max-w-2xl mx-auto">
+                <div className="flex items-center mb-8">
+                    <button onClick={() => setView({ name: 'dashboard' })} className="text-cyan-400 hover:text-cyan-300 mr-4">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6" /></svg>
+                    </button>
+                    <h2 className="text-3xl font-bold text-white">Criar Novo Grupo</h2>
+                </div>
+                <div className="bg-gray-800 p-8 rounded-lg shadow-lg">
+                    <form onSubmit={handleCreateGroup}>
+                        <Input id="group-name" type="text" value={name} onChange={(e) => setName(e.target.value)} label="Nome do Grupo" />
+                        <Textarea id="group-description" value={description} onChange={(e) => setDescription(e.target.value)} label="Descrição" />
+                        <div className="mt-6">
+                            <Button type="submit" isLoading={isLoading}>Salvar Grupo</Button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </MainLayout>
     );
-  }
+};
 
-function Button({ children, isLoading, className, ...props }) {
-  return (
-    <button
-      className={`bg-cyan-600 hover:bg-cyan-700 text-white font-bold py-2 px-4 rounded-lg transition-colors duration-300 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
-      disabled={isLoading}
-      {...props}
-    >
-      {isLoading && (
-        <svg className="animate-spin -ml-1 mr-3 h-5 w-5 text-white" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-        </svg>
-      )}
-      {children}
-    </button>
-  );
+// --- COMPONENTE PRINCIPAL ---
+export default function App() {
+    const [token, setToken] = useState(localStorage.getItem('authToken'));
+    const [view, setView] = useState({ name: token ? 'dashboard' : 'register' });
+
+    useEffect(() => {
+        if (token) {
+            localStorage.setItem('authToken', token);
+            setView({ name: 'dashboard' });
+        } else {
+            localStorage.removeItem('authToken');
+            // Mantém na tela de login/registro se o token for removido
+            if(view.name === 'dashboard'){
+                setView({name: 'login'});
+            }
+        }
+    }, [token]);
+
+    const handleLogout = () => {
+        setToken(null);
+    };
+
+    if (!token) {
+        if (view.name === 'login') {
+            return <LoginPage setView={setView} setToken={setToken} />;
+        }
+        return <RegisterPage setView={setView} setToken={setToken} />;
+    }
+
+    switch (view.name) {
+        case 'dashboard':
+            return <DashboardPage setView={setView} onLogout={handleLogout} />;
+        case 'create-group':
+            return <CreateGroupPage setView={setView} />;
+        default:
+            return <DashboardPage setView={setView} onLogout={handleLogout} />;
+    }
 }
 
